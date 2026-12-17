@@ -1,0 +1,6 @@
+{
+  "name": "BLUEWHITE School",
+  "description": "Plataforma educacional inclusiva com inscrição inteligente por IA, pagamentos M-Pesa/e-Mola, professores de IA por voz e vídeo, rotina diária e alocação regional de empregos.",
+  "requestFramePermissions": ["geolocation", "camera", "microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

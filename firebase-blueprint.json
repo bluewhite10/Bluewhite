@@ -1,0 +1,234 @@
+{
+  "entities": {
+    "StudentProfile": {
+      "title": "StudentProfile",
+      "description": "Private student enrollment, consent, identity verification, geolocation cache, signed payment receipt, and academic progress record.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "birthDate": { "type": "string", "minLength": 10, "maxLength": 10 },
+        "age": { "type": "number" },
+        "phone": { "type": "string", "minLength": 6, "maxLength": 30 },
+        "email": { "type": "string", "maxLength": 120 },
+        "consentAccepted": { "type": "boolean" },
+        "consentTimestamp": { "type": "string", "maxLength": 40 },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "bairro": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "distrito": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "provincia": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "docType": { "type": "string", "enum": ["BI", "DIRE", "Passaporte"] },
+        "docNumber": { "type": "string", "minLength": 3, "maxLength": 50 },
+        "ocrVerified": { "type": "boolean" },
+        "ocrNotes": { "type": "string", "maxLength": 400 },
+        "hasSchoolCert": { "type": "boolean" },
+        "planId": { "type": "string", "enum": ["central", "rapido", "tecnico", "faculdade"] },
+        "planName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "monthlyFeeLabel": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "paymentMethod": { "type": "string", "enum": ["mpesa", "emola", "card", "paypal"] },
+        "paymentStatus": { "type": "string", "enum": ["PENDENTE", "ATIVO"] },
+        "paymentPaidUpToDate": { "type": "boolean" },
+        "transactionRef": { "type": "string", "maxLength": 80 },
+        "paymentReceiptSig": { "type": "string", "maxLength": 160 },
+        "paymentConfirmedAt": { "type": "string", "maxLength": 40 },
+        "attendanceRate": { "type": "number" },
+        "examAverage": { "type": "number" },
+        "completedLessonsCount": { "type": "number" },
+        "certificateCode": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid",
+        "fullName",
+        "birthDate",
+        "age",
+        "phone",
+        "consentAccepted",
+        "lat",
+        "lng",
+        "bairro",
+        "distrito",
+        "provincia",
+        "docType",
+        "docNumber",
+        "ocrVerified",
+        "hasSchoolCert",
+        "planId",
+        "planName",
+        "monthlyFeeLabel",
+        "paymentMethod",
+        "paymentStatus",
+        "paymentPaidUpToDate",
+        "attendanceRate",
+        "examAverage",
+        "completedLessonsCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AssessmentRecord": {
+      "title": "AssessmentRecord",
+      "description": "Completed daily tasks or Friday weekly exams graded by AI.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "type": { "type": "string", "enum": ["daily", "weekly_exam"] },
+        "score": { "type": "number" },
+        "feedback": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "title", "type", "score", "feedback", "createdAt"]
+    },
+    "AlertLogRecord": {
+      "title": "AlertLogRecord",
+      "description": "Idempotent daily notification log preventing duplicate scheduled WhatsApp/Push alerts.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "alertType": { "type": "string", "enum": ["morning_0730", "followup_1400", "daily_quiz_1900", "weekly_exam_fri"] },
+        "dateKey": { "type": "string", "minLength": 10, "maxLength": 10 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "alertType", "dateKey", "createdAt"]
+    },
+    "B2BPartnerRole": {
+      "title": "B2BPartnerRole",
+      "description": "Verified B2B industry recruiter profile authorized to query certified talent pool.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "companyName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "companyName", "active", "createdAt"]
+    },
+    "PublicCertificate": {
+      "title": "PublicCertificate",
+      "description": "Publicly verifiable digital certificate indexed by unique QR code.",
+      "type": "object",
+      "properties": {
+        "certificateCode": { "type": "string", "minLength": 6, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studentUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studentName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "docMasked": { "type": "string", "minLength": 2, "maxLength": 30 },
+        "courseName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "workloadHours": { "type": "number" },
+        "finalScore": { "type": "number" },
+        "attendanceRate": { "type": "number" },
+        "provincia": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "distrito": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "bairro": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "issuedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "certificateCode",
+        "studentUid",
+        "studentName",
+        "docMasked",
+        "courseName",
+        "workloadHours",
+        "finalScore",
+        "attendanceRate",
+        "provincia",
+        "distrito",
+        "bairro",
+        "issuedAt"
+      ]
+    },
+    "TalentPoolEntry": {
+      "title": "TalentPoolEntry",
+      "description": "De-identified regional talent pool entry accessible only to verified B2B partners and admins.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "planId": { "type": "string", "enum": ["central", "rapido", "tecnico", "faculdade"] },
+        "specialty": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "bairro": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "distrito": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "provincia": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "examAverage": { "type": "number" },
+        "attendanceRate": { "type": "number" },
+        "certified": { "type": "boolean" },
+        "certificateCode": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "planId",
+        "specialty",
+        "bairro",
+        "distrito",
+        "provincia",
+        "lat",
+        "lng",
+        "examAverage",
+        "attendanceRate",
+        "certified",
+        "updatedAt"
+      ]
+    },
+    "JobMatchAlert": {
+      "title": "JobMatchAlert",
+      "description": "Job allocation and pre-scheduled interview notification sent by a verified B2B partner.",
+      "type": "object",
+      "properties": {
+        "studentUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "employerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "companyName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "roleTitle": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "distanceKm": { "type": "number" },
+        "interviewDate": { "type": "string", "minLength": 4, "maxLength": 60 },
+        "status": { "type": "string", "enum": ["AGENDADA", "ACEITA"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "studentUid",
+        "employerUid",
+        "companyName",
+        "roleTitle",
+        "distanceKm",
+        "interviewDate",
+        "status",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/students/{studentId}": {
+      "schema": { "$ref": "#/entities/StudentProfile" },
+      "description": "Private student record containing PII, consent, signed payment status, GPS coordinates, and academic progress."
+    },
+    "/students/{studentId}/assessments/{assessmentId}": {
+      "schema": { "$ref": "#/entities/AssessmentRecord" },
+      "description": "Student's daily task and weekly exam submissions graded by AI."
+    },
+    "/students/{studentId}/alertLogs/{alertId}": {
+      "schema": { "$ref": "#/entities/AlertLogRecord" },
+      "description": "Idempotent daily alert execution log keyed by alertType_YYYY-MM-DD."
+    },
+    "/b2bPartners/{partnerId}": {
+      "schema": { "$ref": "#/entities/B2BPartnerRole" },
+      "description": "Verified B2B employer/recruiter role records."
+    },
+    "/certificates/{certificateCode}": {
+      "schema": { "$ref": "#/entities/PublicCertificate" },
+      "description": "Publicly verifiable digital certificate records indexed by QR code."
+    },
+    "/talentPool/{studentId}": {
+      "schema": { "$ref": "#/entities/TalentPoolEntry" },
+      "description": "De-identified certified talent pool entries accessible to verified B2B partners and admins."
+    },
+    "/jobMatches/{matchId}": {
+      "schema": { "$ref": "#/entities/JobMatchAlert" },
+      "description": "Pre-scheduled interview and job allocation records for matched students."
+    }
+  }
+}

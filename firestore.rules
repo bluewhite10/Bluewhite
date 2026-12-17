@@ -1,0 +1,406 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email == 'winebusiness10@gmail.com'
+      );
+    }
+
+    function isB2BPartner() {
+      return isVerified() &&
+        exists(/databases/$(database)/documents/b2bPartners/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/b2bPartners/$(request.auth.uid)).data.active == true;
+    }
+
+    // Validation Blueprints
+    function isValidStudent(data, studentId) {
+      return data.keys().hasAll([
+          'uid', 'fullName', 'birthDate', 'age', 'phone', 'consentAccepted',
+          'lat', 'lng', 'bairro', 'distrito', 'provincia', 'docType', 'docNumber',
+          'ocrVerified', 'hasSchoolCert', 'planId', 'planName', 'monthlyFeeLabel',
+          'paymentMethod', 'paymentStatus', 'paymentPaidUpToDate',
+          'attendanceRate', 'examAverage', 'completedLessonsCount',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'fullName', 'birthDate', 'age', 'phone', 'email',
+          'consentAccepted', 'consentTimestamp',
+          'lat', 'lng', 'bairro', 'distrito', 'provincia',
+          'docType', 'docNumber', 'ocrVerified', 'ocrNotes', 'hasSchoolCert',
+          'planId', 'planName', 'monthlyFeeLabel', 'paymentMethod',
+          'paymentStatus', 'paymentPaidUpToDate', 'transactionRef',
+          'paymentReceiptSig', 'paymentConfirmedAt', 'attendanceRate',
+          'examAverage', 'completedLessonsCount', 'certificateCode',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.uid is string && data.uid == studentId && data.uid == request.auth.uid &&
+        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120 &&
+        data.birthDate is string && data.birthDate.size() == 10 &&
+        data.age is number && data.age >= 15 && data.age <= 120 &&
+        data.phone is string && data.phone.size() >= 6 && data.phone.size() <= 30 &&
+        (!('email' in data) || (data.email is string && data.email.size() <= 120)) &&
+        data.consentAccepted is bool &&
+        (!('consentTimestamp' in data) || (data.consentTimestamp is string && data.consentTimestamp.size() <= 40)) &&
+        data.lat is number && data.lat >= -90 && data.lat <= 90 &&
+        data.lng is number && data.lng >= -180 && data.lng <= 180 &&
+        data.bairro is string && data.bairro.size() >= 1 && data.bairro.size() <= 100 &&
+        data.distrito is string && data.distrito.size() >= 1 && data.distrito.size() <= 100 &&
+        data.provincia is string && data.provincia.size() >= 1 && data.provincia.size() <= 100 &&
+        data.docType is string && data.docType in ['BI', 'DIRE', 'Passaporte'] &&
+        data.docNumber is string && data.docNumber.size() >= 3 && data.docNumber.size() <= 50 &&
+        data.ocrVerified is bool &&
+        (!('ocrNotes' in data) || (data.ocrNotes is string && data.ocrNotes.size() <= 400)) &&
+        data.hasSchoolCert is bool &&
+        data.planId is string && data.planId in ['central', 'rapido', 'tecnico', 'faculdade'] &&
+        data.planName is string && data.planName.size() >= 2 && data.planName.size() <= 100 &&
+        data.monthlyFeeLabel is string && data.monthlyFeeLabel.size() >= 2 && data.monthlyFeeLabel.size() <= 60 &&
+        data.paymentMethod is string && data.paymentMethod in ['mpesa', 'emola', 'card', 'paypal'] &&
+        data.paymentStatus is string && data.paymentStatus in ['PENDENTE', 'ATIVO'] &&
+        data.paymentPaidUpToDate is bool &&
+        (
+          data.paymentStatus == 'PENDENTE' ||
+          (
+            data.paymentPaidUpToDate == true &&
+            'transactionRef' in data && data.transactionRef is string && data.transactionRef.size() >= 6 && data.transactionRef.size() <= 80 &&
+            'paymentReceiptSig' in data && data.paymentReceiptSig is string && data.paymentReceiptSig.size() == 64 &&
+            'paymentConfirmedAt' in data && data.paymentConfirmedAt is string && data.paymentConfirmedAt.size() >= 10 && data.paymentConfirmedAt.size() <= 40
+          )
+        ) &&
+        (!('transactionRef' in data) || (data.transactionRef is string && data.transactionRef.size() <= 80)) &&
+        (!('paymentReceiptSig' in data) || (data.paymentReceiptSig is string && data.paymentReceiptSig.size() <= 160)) &&
+        (!('paymentConfirmedAt' in data) || (data.paymentConfirmedAt is string && data.paymentConfirmedAt.size() <= 40)) &&
+        data.attendanceRate is number && data.attendanceRate >= 0 && data.attendanceRate <= 100 &&
+        data.examAverage is number && data.examAverage >= 0 && data.examAverage <= 100 &&
+        data.completedLessonsCount is number && data.completedLessonsCount >= 0 && data.completedLessonsCount <= 1000 &&
+        (!('certificateCode' in data) || (data.certificateCode is string && data.certificateCode.size() <= 64)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAssessment(data, studentId) {
+      return data.keys().hasAll(['uid', 'title', 'type', 'score', 'feedback', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'title', 'type', 'score', 'feedback', 'createdAt']) &&
+        data.uid is string && data.uid == studentId && data.uid == request.auth.uid &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 120 &&
+        data.type is string && data.type in ['daily', 'weekly_exam'] &&
+        data.score is number && data.score >= 0 && data.score <= 100 &&
+        data.feedback is string && data.feedback.size() >= 1 && data.feedback.size() <= 2000 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidAlertLog(data, studentId) {
+      return data.keys().hasAll(['uid', 'alertType', 'dateKey', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'alertType', 'dateKey', 'createdAt']) &&
+        data.uid is string && data.uid == studentId && data.uid == request.auth.uid &&
+        data.alertType is string && data.alertType in ['morning_0730', 'followup_1400', 'daily_quiz_1900', 'weekly_exam_fri'] &&
+        data.dateKey is string && data.dateKey.size() == 10 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidB2BPartner(data, partnerId) {
+      return data.keys().hasAll(['uid', 'companyName', 'active', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'companyName', 'active', 'createdAt']) &&
+        data.uid is string && data.uid == partnerId && data.uid == request.auth.uid &&
+        data.companyName is string && data.companyName.size() >= 2 && data.companyName.size() <= 120 &&
+        data.active is bool &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidCertificate(data, certificateCode) {
+      return data.keys().hasAll([
+          'certificateCode', 'studentUid', 'studentName', 'docMasked',
+          'courseName', 'workloadHours', 'finalScore', 'attendanceRate',
+          'provincia', 'distrito', 'bairro', 'issuedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'certificateCode', 'studentUid', 'studentName', 'docMasked',
+          'courseName', 'workloadHours', 'finalScore', 'attendanceRate',
+          'provincia', 'distrito', 'bairro', 'issuedAt'
+        ]) &&
+        data.certificateCode is string && data.certificateCode == certificateCode &&
+        isValidId(data.certificateCode) &&
+        data.studentUid is string && data.studentUid == request.auth.uid &&
+        data.studentName is string && data.studentName.size() >= 2 && data.studentName.size() <= 120 &&
+        data.docMasked is string && data.docMasked.size() >= 2 && data.docMasked.size() <= 30 &&
+        data.courseName is string && data.courseName.size() >= 2 && data.courseName.size() <= 120 &&
+        data.workloadHours is number && data.workloadHours >= 1 && data.workloadHours <= 5000 &&
+        data.finalScore is number && data.finalScore >= 60 && data.finalScore <= 100 &&
+        data.attendanceRate is number && data.attendanceRate >= 75 && data.attendanceRate <= 100 &&
+        data.provincia is string && data.provincia.size() >= 1 && data.provincia.size() <= 100 &&
+        data.distrito is string && data.distrito.size() >= 1 && data.distrito.size() <= 100 &&
+        data.bairro is string && data.bairro.size() >= 1 && data.bairro.size() <= 100 &&
+        data.issuedAt is timestamp;
+    }
+
+    function isValidTalentPool(data, studentId) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'planId', 'specialty',
+          'bairro', 'distrito', 'provincia', 'lat', 'lng',
+          'examAverage', 'attendanceRate', 'certified', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'displayName', 'planId', 'specialty',
+          'bairro', 'distrito', 'provincia', 'lat', 'lng',
+          'examAverage', 'attendanceRate', 'certified', 'certificateCode', 'updatedAt'
+        ]) &&
+        data.uid is string && data.uid == studentId && data.uid == request.auth.uid &&
+        data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 120 &&
+        data.planId is string && data.planId in ['central', 'rapido', 'tecnico', 'faculdade'] &&
+        data.specialty is string && data.specialty.size() >= 2 && data.specialty.size() <= 120 &&
+        data.bairro is string && data.bairro.size() >= 1 && data.bairro.size() <= 100 &&
+        data.distrito is string && data.distrito.size() >= 1 && data.distrito.size() <= 100 &&
+        data.provincia is string && data.provincia.size() >= 1 && data.provincia.size() <= 100 &&
+        data.lat is number && data.lat >= -90 && data.lat <= 90 &&
+        data.lng is number && data.lng >= -180 && data.lng <= 180 &&
+        data.examAverage is number && data.examAverage >= 0 && data.examAverage <= 100 &&
+        data.attendanceRate is number && data.attendanceRate >= 0 && data.attendanceRate <= 100 &&
+        data.certified is bool &&
+        (!('certificateCode' in data) || (data.certificateCode is string && data.certificateCode.size() <= 64)) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidJobMatch(data) {
+      return data.keys().hasAll([
+          'studentUid', 'employerUid', 'companyName', 'roleTitle',
+          'distanceKm', 'interviewDate', 'status', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'studentUid', 'employerUid', 'companyName', 'roleTitle',
+          'distanceKm', 'interviewDate', 'status', 'createdAt'
+        ]) &&
+        data.studentUid is string && isValidId(data.studentUid) &&
+        data.employerUid is string && data.employerUid == request.auth.uid &&
+        data.companyName is string && data.companyName.size() >= 2 && data.companyName.size() <= 120 &&
+        data.roleTitle is string && data.roleTitle.size() >= 2 && data.roleTitle.size() <= 120 &&
+        data.distanceKm is number && data.distanceKm >= 0 && data.distanceKm <= 20000 &&
+        data.interviewDate is string && data.interviewDate.size() >= 4 && data.interviewDate.size() <= 60 &&
+        data.status is string && data.status in ['AGENDADA', 'ACEITA'] &&
+        data.createdAt is timestamp;
+    }
+
+    // Admin Registry
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list: if false;
+      allow create, update, delete: if false;
+    }
+
+    // B2B Partner Registry (RBAC for recruiters/industries)
+    match /b2bPartners/{partnerId} {
+      allow get: if isValidId(partnerId) && (isOwner(partnerId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(partnerId) &&
+        isOwner(partnerId) &&
+        isValidB2BPartner(incoming(), partnerId) &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(partnerId) &&
+        isAdmin() &&
+        isValidB2BPartner(incoming(), partnerId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isOwner(partnerId) || isAdmin();
+    }
+
+    // Students Collection (PII strictly restricted to owner or admin)
+    match /students/{studentId} {
+      allow get: if isValidId(studentId) && (isOwner(studentId) || isAdmin());
+      allow list: if isVerified() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow create: if isValidId(studentId) &&
+        isOwner(studentId) &&
+        isValidStudent(incoming(), studentId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(studentId) &&
+        isVerified() &&
+        isValidStudent(incoming(), studentId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (
+            isOwner(studentId) &&
+            (!('certificateCode' in existing()) || existing().certificateCode == '' || incoming().certificateCode == existing().certificateCode) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'fullName', 'birthDate', 'age', 'phone', 'email',
+              'consentAccepted', 'consentTimestamp',
+              'lat', 'lng', 'bairro', 'distrito', 'provincia',
+              'docType', 'docNumber', 'ocrVerified', 'ocrNotes', 'hasSchoolCert',
+              'planId', 'planName', 'monthlyFeeLabel', 'paymentMethod',
+              'paymentStatus', 'paymentPaidUpToDate', 'transactionRef',
+              'paymentReceiptSig', 'paymentConfirmedAt', 'attendanceRate',
+              'examAverage', 'completedLessonsCount', 'certificateCode', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(studentId) && (isOwner(studentId) || isAdmin());
+
+      // Subcollection: Assessments (Master Gate verifies parent student doc exists)
+      match /assessments/{assessmentId} {
+        allow get: if isValidId(studentId) && isValidId(assessmentId) && (isOwner(studentId) || isAdmin());
+        allow list: if isValidId(studentId) && isVerified() && (
+          resource.data.uid == request.auth.uid || isAdmin()
+        );
+        allow create: if isValidId(studentId) && isValidId(assessmentId) &&
+          isOwner(studentId) &&
+          exists(/databases/$(database)/documents/students/$(studentId)) &&
+          isValidAssessment(incoming(), studentId) &&
+          incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(studentId) && isValidId(assessmentId) && (isOwner(studentId) || isAdmin());
+      }
+
+      // Subcollection: Idempotent Daily Alert Logs
+      match /alertLogs/{alertId} {
+        allow get: if isValidId(studentId) && isValidId(alertId) && (isOwner(studentId) || isAdmin());
+        allow list: if isValidId(studentId) && isVerified() && (
+          resource.data.uid == request.auth.uid || isAdmin()
+        );
+        allow create: if isValidId(studentId) && isValidId(alertId) &&
+          isOwner(studentId) &&
+          exists(/databases/$(database)/documents/students/$(studentId)) &&
+          isValidAlertLog(incoming(), studentId) &&
+          incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(studentId) && isValidId(alertId) && (isOwner(studentId) || isAdmin());
+      }
+    }
+
+    // Publicly Verifiable Digital Certificates (QR Code Lookup without PII)
+    match /certificates/{certificateCode} {
+      allow get: if isValidId(certificateCode);
+      allow list: if isVerified() && (
+        resource.data.studentUid == request.auth.uid || isAdmin()
+      );
+      allow create: if isValidId(certificateCode) &&
+        isVerified() &&
+        exists(/databases/$(database)/documents/students/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/students/$(request.auth.uid)).data.paymentStatus == 'ATIVO' &&
+        get(/databases/$(database)/documents/students/$(request.auth.uid)).data.paymentPaidUpToDate == true &&
+        isValidCertificate(incoming(), certificateCode) &&
+        incoming().issuedAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // Non-PII Certified Talent Pool (RBAC: owner, verified B2B partner, or admin)
+    match /talentPool/{studentId} {
+      allow get: if isValidId(studentId) && isVerified() && (
+        isOwner(studentId) || isB2BPartner() || isAdmin()
+      );
+      allow list: if isVerified() && (
+        resource.data.uid == request.auth.uid ||
+        ((isB2BPartner() || isAdmin()) && resource.data.certified == true)
+      );
+      allow create: if isValidId(studentId) &&
+        isOwner(studentId) &&
+        exists(/databases/$(database)/documents/students/$(studentId)) &&
+        isValidTalentPool(incoming(), studentId) &&
+        (
+          !incoming().certified ||
+          (
+            incoming().examAverage >= 60 &&
+            incoming().attendanceRate >= 75 &&
+            'certificateCode' in incoming() &&
+            isValidId(incoming().certificateCode) &&
+            exists(/databases/$(database)/documents/certificates/$(incoming().certificateCode)) &&
+            get(/databases/$(database)/documents/students/$(studentId)).data.paymentStatus == 'ATIVO' &&
+            get(/databases/$(database)/documents/students/$(studentId)).data.paymentPaidUpToDate == true
+          )
+        ) &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(studentId) &&
+        isVerified() &&
+        isValidTalentPool(incoming(), studentId) &&
+        incoming().uid == existing().uid &&
+        incoming().updatedAt == request.time &&
+        (
+          !incoming().certified ||
+          (
+            incoming().examAverage >= 60 &&
+            incoming().attendanceRate >= 75 &&
+            'certificateCode' in incoming() &&
+            isValidId(incoming().certificateCode) &&
+            exists(/databases/$(database)/documents/certificates/$(incoming().certificateCode)) &&
+            get(/databases/$(database)/documents/students/$(studentId)).data.paymentStatus == 'ATIVO' &&
+            get(/databases/$(database)/documents/students/$(studentId)).data.paymentPaidUpToDate == true
+          )
+        ) && (
+          isAdmin() ||
+          (
+            isOwner(studentId) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'planId', 'specialty', 'bairro', 'distrito', 'provincia',
+              'lat', 'lng', 'examAverage', 'attendanceRate', 'certified',
+              'certificateCode', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(studentId) && (isOwner(studentId) || isAdmin());
+    }
+
+    // B2B Job Match Alerts & Pre-Scheduled Interviews
+    match /jobMatches/{matchId} {
+      allow get: if isValidId(matchId) && isVerified() && (
+        existing().studentUid == request.auth.uid ||
+        existing().employerUid == request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isVerified() && (
+        resource.data.studentUid == request.auth.uid ||
+        resource.data.employerUid == request.auth.uid ||
+        isAdmin()
+      );
+      allow create: if isValidId(matchId) &&
+        isVerified() &&
+        (isB2BPartner() || isAdmin()) &&
+        isValidJobMatch(incoming()) &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(matchId) &&
+        isVerified() &&
+        isValidJobMatch(incoming()) &&
+        incoming().studentUid == existing().studentUid &&
+        incoming().employerUid == existing().employerUid &&
+        incoming().createdAt == existing().createdAt && (
+          isAdmin() ||
+          (
+            existing().status != 'ACEITA' &&
+            existing().studentUid == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status']) &&
+            incoming().status == 'ACEITA'
+          )
+        );
+      allow delete: if isValidId(matchId) && isAdmin();
+    }
+  }
+}
